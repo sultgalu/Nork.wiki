@@ -51,6 +51,19 @@ It is possible, and probably the best option to use both deferred and forward re
 
 Our implementation uses only deferred rendering.
 
+# HDR (High-dynamic-range )
+In OpenGL we have RGB components clamped between 0 and 1. Pixels with an R component higher than 1 are not displayed brighter.
+At first glance this does not seem to be a problem, since we specify our material's diffuse colors in that range as well (usually all RGB channels are stored in bytes, which ranges between 0-255, and when converted to float it is between 0.0f - 1.0f).
+But after light calculations, a fragment's brightness can actually go above 1.0f. (eg. if it is directly lit by a close point light with great intensity, and maybe even has specular light from the camera angle). But the value is clamped to 1.0f, so even if part of the scene has a brightness of 10.0f, it won't appear brighter than the the other parts having 1.0f brigthness. 
+
+These very bright fragments tend to lose their color too. What originally was a light blue (0.5, 0.5, 1.0) wall, if it is multiplied by 2 because of a strong light (1.0f, 1.0f, 2.0f) the blue component is clamped, and it results in (1.0f, 1.0f, 1.0f) white fragment.
+
+When we allow the fragments to go above 1.0f, we say they are in high-dynamic-range. We already allowed this in our examples, then where is the problem?
+The problem is that we have to get these values back to the low-dynamic-range (0.0f - 1.0f), and how OpenGL does it by default is just clamping the values as previously mentioned. That approach did not work well as we saw.
+
+The process of transforming an image from HDR to LDR is called tone-mapping. It is usually one equation, that takes as input an HDR color and outputs the calculated LDR color.
+Tone mapping should make very bright and very dark areas more visible.
+
 # Bloom 
 
-
+Bloom is 
