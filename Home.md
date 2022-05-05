@@ -66,4 +66,37 @@ Tone mapping should make very bright and very dark areas more visible.
 
 # Bloom 
 
-Bloom is 
+Tone mapping allows for displaying a wider range of brigthness on an image, It does this by effectively darkening the image, and allowing the brighter (>1.0) HDR values to fit in the low dynamic range. This means tho that the brightest possible value we can display is still 1.0f, so the very bright fragments will still not look as realistic. 
+
+Bloom solves this by adding very bright areas a glowing effect. This can make scenes a lot more realistic, even tho this is not a physically accurate technique, but just a post-process effect.
+
+Since bloom is a screen-space post-process effect, it takes as input the texture of the rendered scene.
+To apply bloom we have to:
+* Collect the very bright fragments from the texture
+  * we need a target texture to write the separated fragments, we'll refer to it as _bloom texture_
+  * set a brightness treshold
+  * if a fragment reaches it, write that fragment to the bloom texture 
+* Blur the bloom texture. This part is the most important and can be implemented in different ways.
+* Add the bloom texture to the input texture (with a simple shader that just adds the fragments together)
+
+## Gaussian blur
+Blurring the texture is the most performance expensive part of process.
+One way to do it is by applying Gaussian blur to the texture multiple times.
+One blur can be implemented by a shader that samples from the texel's all neighbours up to N distance in all 2 dimensions. So if N=1, for texel at position x=100,y=100 we would sample from 
+| A | 99 | 100 | 101 |
+|:----: | :----: |  :----:   |    :----:     |
+| 99 | S | S | S |
+| 100 | S | X | S |
+| 101 | S | S | S |
+
+Where X is the base texel, and S marks the neighbours that we also sample from.
+We add all the sampled colors together, than divide by the number of sampled texels ((2N+1)^2), and we have the result color.
+
+All the sampling is done inside a 2 dimensional for loop in the shader. We can see that complexity increases exponentially the higher N we choose, but the quality of the blur also gets better.
+
+## Linear filtering
+
+# Sky shader
+
+
+ 
