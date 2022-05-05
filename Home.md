@@ -16,7 +16,7 @@ It defines two phases (and therefor two shaders):
 ## Geometry pass
 Every object is goes through the geometry pass, just like in forward rendering. But instead of doing the light calculations, it stores the fragment data that is needed for those calculations (position, normal, diffuse color, specular volume etc..). Where do we store these attributes?
 
-With forward rendering we have a target framebuffer with a color and a depth texture attached. The depth texture stores the fragment's depth value for depth testing, and the color texture stores the actual RGB color that is later displayed on the screen.
+With forward rendering we have a target framebuffer with a color and a depth texture attached. The depth texture stores the fragments depth value for depth testing, and the color texture stores the actual RGB color that is later displayed on the screen.
 For a draw call, we can only have one target framebuffer, but we can attach more than one color texture to that framebuffer.
 We can create separate textures for position, normal, diffuse, specular data, attach them to a framebuffer, and write to these textures from the fragment shader. We have to attach a depth texture as well, because we still need the depth testing.
 These textures together are referred to as the **G-Buffer**.
@@ -24,7 +24,7 @@ These textures together are referred to as the **G-Buffer**.
 After all the objects went through the geometry pass, we have all the data in separate textures needed to render the scene with all the visible objects, and do the light calculations.
 
 ## Light pass
-The light pass shader contains all the complex light calculations from the forward pipeline's fragment shader.
+The light pass shader contains all the complex light calculations from the forward pipelines fragment shader.
 The only difference is that it receives the input data differently, it reads them from the g-buffer.
 
 ## Disadvantages
@@ -47,14 +47,14 @@ The real weakness for deferred rendering is that we cannot use some other import
 But it allows some screen-space rendering techniques, such as screen-space ambient occlusion (SSAO), screen space reflection.
 
 ## Conclusion
-It is possible, and probably the best option to use both deferred and forward rendering in out pipeline. For example we can render the basic materials (that only have diffuse, specular maps) with deferred, taking it's performance advantage. And the more complex ones with forward shading (eg. transparent or reflective objects) being able to use custom shaders with arbitrary texture maps, material properties. 
+It is possible, and probably the best option to use both deferred and forward rendering in out pipeline. For example we can render the basic materials (that only have diffuse, specular maps) with deferred, taking its performance advantage. And the more complex ones with forward shading (eg. transparent or reflective objects) being able to use custom shaders with arbitrary texture maps, material properties. 
 
 Our implementation uses only deferred rendering.
 
 # HDR (High-dynamic-range )
 In OpenGL we have RGB components clamped between 0 and 1. Pixels with an R component higher than 1 are not displayed brighter.
-At first glance this does not seem to be a problem, since we specify our material's diffuse colors in that range as well (usually all RGB channels are stored in bytes, which ranges between 0-255, and when converted to float it is between 0.0f - 1.0f).
-But after light calculations, a fragment's brightness can actually go above 1.0f. (eg. if it is directly lit by a close point light with great intensity, and maybe even has specular light from the camera angle). But the value is clamped to 1.0f, so even if part of the scene has a brightness of 10.0f, it won't appear brighter than the the other parts having 1.0f brigthness. 
+At first glance this does not seem to be a problem, since we specify our materials diffuse colors in that range as well (usually all RGB channels are stored in bytes, which ranges between 0-255, and when converted to float it is between 0.0f - 1.0f).
+But after light calculations, a fragments brightness can actually go above 1.0f. (eg. if it is directly lit by a close point light with great intensity, and maybe even has specular light from the camera angle). But the value is clamped to 1.0f, so even if part of the scene has a brightness of 10.0f, it won't appear brighter than the the other parts having 1.0f brigthness. 
 
 These very bright fragments tend to lose their color too. What originally was a light blue (0.5, 0.5, 1.0) wall, if it is multiplied by 2 because of a strong light (1.0f, 1.0f, 2.0f) the blue component is clamped, and it results in (1.0f, 1.0f, 1.0f) white fragment.
 
@@ -82,7 +82,7 @@ To apply bloom we have to:
 ## Gaussian blur
 Blurring the texture is the most performance expensive part of process.
 One way to do it is by applying Gaussian blur to the texture multiple times.
-One blur can be implemented by a shader that samples from the texel's all neighbours up to N distance in all 2 dimensions. So if N=1, for texel at position x=100,y=100 we would sample from 
+One blur can be implemented by a shader that samples from the texels all neighbours up to N distance in all 2 dimensions. So if N=1, for texel at position x=100,y=100 we would sample from 
 | A | 99 | 100 | 101 |
 |:----: | :----: |  :----:   |    :----:     |
 | 99 | S | S | S |
@@ -96,7 +96,18 @@ All the sampling is done inside a 2 dimensional for loop in the shader. We can s
 
 ## Linear filtering
 
-# Sky shader
+# Dynamic sky rendering
 
+The most basic way to draw some kind of environment on the scene is using a skybox. It is really useful for giving a static environment. The disadvantage is that it's static, you cannot really play with values such as time of day, weather etc.. .
+We can render the actual sky runtime with a shader, which we can parameterize with uniforms, and with that change properties mentioned before.
 
+To do that, we need to understand how the color of the sky depends on.
+The atmosphere has particles which scatter light, it actually scatters the smaller wavelengths more. This makes the blue light from the sun scatter away in the atmosphere, only to reach our eyes again from a completely different direction. This is why the sky appears to be blue during the day.
+Since the smaller wavelengths scatter away, the bigger ones travel straight onwards. The thicker the atmosphere is, the more blue light scatters away, but red light remains, which makes the sun appear to be reddish. This happens during sunset and sunrise, because the sun is at a very low angle, and its light travels through more atmosphere compared to when it is directly above us.
+This is called Rayleigh Scattering. In our calculations when blue light scatters away we call it out-scattering, and when it scatters back into our eyes we call it in-scattering.
+
+The other type is Mie scattering, and it affects all wavelengths equally. This is caused by larger particles such as dust and pollution, and it makes the air look grayish. We talk about in- and out-scattering here as well.
+
+There exist physically accurate formulas to calculate the color of the sky, but they can be expensive to do every frame, and are also quite complex.
+We can however write a shader that considers all the in- and out-scatterings, and does not use complex formulas. 
  
