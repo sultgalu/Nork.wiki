@@ -27,8 +27,30 @@ After all the objects went through the geometry pass, we have all the data in se
 The light pass shader contains all the complex light calculations from the forward pipeline's fragment shader.
 The only difference is that it receives the input data differently, it reads them from the g-buffer.
 
-With this approach, light calculations are only done for not-discarded, visible fragments, but in the cost of more GPU memory. We need to store those textures somewhere, and the required memory depends on how many textures maps we use, with how many channels, and what format. 
-Nork currently uses 
-* diffuse: RGB16F = 6 byte
-* normal: RGB16F = 6 byte
-* specular: RG16F = 4 byte
+## Disadvantages
+With this approach, light calculations are only done for not-discarded, visible fragments, but in the cost of more GPU memory. We need to store those textures somewhere, and the required memory depends on how many textures maps we use, with how many channels, and in what format.
+Nork currently uses for the G-Buffers: (byte/pixel)
+* position: RGA16F (6 byte)
+* diffuse: RGB16F (6 byte)
+* normal: RGB16F  (6 byte)
+* specular: RG16F  (4 byte)
+* depth: R32F  (4 byte)
+and for the light pass one extra RGB16F (6 byte) texture.
+
+Altogether this is 32 bytes/pixel.
+The forward technique uses only the depth and a RGB16F texture, wich adds up to 10 bytes/pixel.
+Overall the deferred shading uses more than 3X more memory, an extra 22 bytes. If our pipeline runs at a 1920x1080 resolution, that is 2,073,600 pixels for a texture, which means roughly 66 MB (66 million bytes) required by the deferred pipeline, 46 MB more than by the forward pipeline (20 MB).
+These days 66 MB GPU memory is not that much for an entire pipeline. But the performance benefits are much more apparent.
+The more material properties we apply via texture maps, the bigger the memory usage gets.
+
+The real weakness for deferred rendering is that we cannot use some other important techniques with it, such as Blending and MSAA.
+But it allows some screen-space rendering techniques, such as screen-space ambient occlusion (SSAO), screen space reflection.
+
+## Conclusion
+It is possible, and probably the best option to use both deferred and forward rendering in out pipeline. For example we can render the basic materials (that only have diffuse, specular maps) with deferred, taking it's performance advantage. And the more complex ones with forward shading (eg. transparent or reflective objects) being able to use custom shaders with arbitrary texture maps, material properties. 
+
+Our implementation uses only deferred rendering.
+
+# Bloom 
+
+
